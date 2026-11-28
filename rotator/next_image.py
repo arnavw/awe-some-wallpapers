@@ -1,14 +1,20 @@
 #!/usr/bin/python3
 """Pick the next wallpaper, and name the pool images that are spent.
 
-Never-repeat (the owner's rule): an image shown on any Mac is never shown
-again. "Shown" means a `shown` event in any machine's event stream; follower
-Macs' streams are pulled into ~/.wallpaper-rotator/ by publish.py before
-rotate.sh calls this.
+Never-repeat (the owner's rule): an image shown on any Mac is never picked
+again while a fresh one exists. "Shown" means a `shown` event in any machine's
+event stream; follower Macs' streams are pulled into ~/.wallpaper-rotator/ by
+publish.py before rotate.sh calls this.
 
-  next_image.py [current]       print the next image's path, or nothing when no
-                                fresh image exists (the current one stays up);
-                                consumes the playlist up to the pick
+Recycling (the owner's exception): when nothing fresh is left, a loved image
+comes back from the keeper archive rather than the show holding. It is the
+loved image seen longest ago, never one anyone met with meh or ban; it moves
+back into the pool, and the next rotation archives it again.
+
+  next_image.py [current]       print "fresh PATH" or "recycled PATH" for the
+                                next image, or nothing when there is neither
+                                (the current one stays up); consumes the
+                                playlist up to the pick
   next_image.py --retire KEEP   print "archive NAME" or "delete NAME" for every
                                 pool image already shown somewhere, except KEEP;
                                 images someone banned are deleted, the rest go
@@ -26,20 +32,36 @@ from pathlib import Path
 
 BASE = Path.home() / ".wallpaper-rotator"
 IMAGES = Path.home() / "Pictures" / "WorldWallpapers"
+ARCHIVE = IMAGES / "archive"
 PLAYLIST = BASE / "playlist.txt"
 sys.path.insert(0, str(BASE))
 
 
-def history() -> tuple:
-    """(shown, banned): image names shown on any Mac, and those someone banned."""
-    from events import load
-    shown, banned = set(), set()
-    for e in load():
-        if e.get("type") == "shown":
-            shown.add(e.get("image"))
-        elif e.get("type") == "reaction" and e.get("cmd") == "ban":
-            banned.add(e.get("image"))
-    return shown, banned
+class History:
+    """What the event store says about each image, across every device."""
+
+    def __init__(self, events: list):
+        self.last_shown = {}   # image -> when any Mac last put it up
+        self.reactions = {}    # image -> every reaction anyone gave it
+        for e in events:
+            image = e.get("image")
+            if e.get("type") == "shown":
+                self.last_shown[image] = max(e["ts"], self.last_shown.get(image, 0))
+            elif e.get("type") == "reaction":
+                self.reactions.setdefault(image, set()).add(e.get("cmd"))
+
+    @property
+    def shown(self) -> set:
+        return set(self.last_shown)
+
+    @property
+    def banned(self) -> set:
+        return {image for image, cmds in self.reactions.items() if "ban" in cmds}
+
+    def recyclable(self, image: str) -> bool:
+        """Loved, and never met with meh or ban by anyone."""
+        cmds = self.reactions.get(image, set())
+        return "love" in cmds and not cmds & {"meh", "ban"}
 
 
 def pool() -> list:
@@ -64,6 +86,12 @@ def pick(current: str, shown: set, dry: bool) -> str:
     return random.choice(fresh) if fresh else ""
 
 
+def recycle(current: str, history: History, archived: list) -> str:
+    """The recyclable archived image seen longest ago, other than current ("" if none)."""
+    loved = [name for name in archived if name != current and history.recyclable(name)]
+    return min(loved, key=lambda name: history.last_shown.get(name, 0), default="")
+
+
 def retire(keep: str, shown: set, banned: set) -> list:
     """(action, name) for each spent pool image other than keep."""
     return [("delete" if name in banned else "archive", name)
@@ -71,17 +99,26 @@ def retire(keep: str, shown: set, banned: set) -> list:
 
 
 def main() -> None:
+    from events import load
     args = [a for a in sys.argv[1:] if a != "--dry"]
-    shown, banned = history()
+    dry = "--dry" in sys.argv
+    history = History(load())
     if args[:1] == ["--retire"]:
         keep = Path(args[1]).name if len(args) > 1 else ""
-        for action, name in retire(keep, shown, banned):
+        for action, name in retire(keep, history.shown, history.banned):
             print(action, name)
         return
     current = Path(args[0]).name if args else ""
-    name = pick(current, shown, "--dry" in sys.argv)
+    name = pick(current, history.shown, dry)
     if name:
-        print(IMAGES / name)
+        print("fresh", IMAGES / name)
+        return
+    archived = sorted(p.name for p in ARCHIVE.glob("*.[jp]*g")) if ARCHIVE.is_dir() else []
+    name = recycle(current, history, archived)
+    if name:
+        if not dry:
+            (ARCHIVE / name).rename(IMAGES / name)   # back in the pool for its turn
+        print("recycled", IMAGES / name)
 
 
 if __name__ == "__main__":

@@ -40,6 +40,9 @@ retire them there.
   arithmetic over your narrative.
 - `~/.wallpaper-rotator/events*.jsonl` — the append-only record of everything:
   `shown`, `reaction` (love / interesting / meh / ban / skip with dwell_s),
+  (a `shown` with recycled=1 is a loved image the show brought back from the
+  archive because the pool ran dry; it says nothing new about taste, and an
+  empty pool is the cue that keeps are too few),
   `promote`, `reject`, `query` (every query ever executed — never repeat one;
   `query_error` marks one an outage cut short, which is retried and says
   nothing about taste),
