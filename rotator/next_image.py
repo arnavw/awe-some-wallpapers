@@ -8,8 +8,9 @@ publish.py before rotate.sh calls this.
 
 Recycling (the owner's exception): when nothing fresh is left, a loved image
 comes back from the keeper archive rather than the show holding. It is the
-loved image seen longest ago, never one anyone met with meh or ban; it moves
-back into the pool, and the next rotation archives it again.
+loved image seen longest ago, never one anyone met with meh or ban, or later
+called just interesting; it moves back into the pool, and the next rotation
+archives it again.
 
   next_image.py [current]       print "fresh PATH" or "recycled PATH" for the
                                 next image, or nothing when there is neither
@@ -42,13 +43,13 @@ class History:
 
     def __init__(self, events: list):
         self.last_shown = {}   # image -> when any Mac last put it up
-        self.reactions = {}    # image -> every reaction anyone gave it
+        self.reactions = {}    # image -> every reaction anyone gave it, oldest first
         for e in events:
             image = e.get("image")
             if e.get("type") == "shown":
                 self.last_shown[image] = max(e["ts"], self.last_shown.get(image, 0))
             elif e.get("type") == "reaction":
-                self.reactions.setdefault(image, set()).add(e.get("cmd"))
+                self.reactions.setdefault(image, []).append(e.get("cmd"))
 
     @property
     def shown(self) -> set:
@@ -59,9 +60,13 @@ class History:
         return {image for image, cmds in self.reactions.items() if "ban" in cmds}
 
     def recyclable(self, image: str) -> bool:
-        """Loved, and never met with meh or ban by anyone."""
-        cmds = self.reactions.get(image, set())
-        return "love" in cmds and not cmds & {"meh", "ban"}
+        """Still loved, and never met with meh or ban by anyone.
+
+        "interesting" after a love takes the love back: it moved you once, not twice.
+        """
+        cmds = self.reactions.get(image, [])
+        verdicts = [cmd for cmd in cmds if cmd in ("love", "interesting")]
+        return verdicts[-1:] == ["love"] and not {"meh", "ban"} & set(cmds)
 
 
 def pool() -> list:

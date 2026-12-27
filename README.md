@@ -46,7 +46,8 @@ first and slowly kills the second. This one is built to keep both alive.
    shown. Its reactions flow back, so the curator learns from every screen
    and nothing repeats anywhere, with one exception: when the primary runs
    out of fresh images, a loved one comes back from the archive (the one seen
-   longest ago, never one anyone met with meh or ban) instead of the show
+   longest ago, never one anyone met with meh or ban, or later called just
+   interesting) instead of the show
    holding.
 
 ## Install
