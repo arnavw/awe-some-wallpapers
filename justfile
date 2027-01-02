@@ -1,5 +1,4 @@
-# awe-some-wallpapers. In the monorepo, run these through its root
-# (`just in awe-some-wallpapers check`) so they use this project's Nix environment.
+# awe-some-wallpapers. `nix develop` has the tools these need.
 
 # Nothing to install: the scripts use macOS's own Python, and uv fetches what compose.py needs
 setup:

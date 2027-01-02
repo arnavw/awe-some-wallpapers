@@ -1,8 +1,6 @@
 {
   description = "awe-some-wallpapers: tools to check and test the scripts";
 
-  # Inside the monorepo the root flake evaluates this file with its own nixpkgs,
-  # so this input is only used when the folder stands alone.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
   outputs =

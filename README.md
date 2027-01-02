@@ -130,5 +130,5 @@ taste, logs) and `~/Pictures/WorldWallpapers/` (pool, captions, archive).
 
 ## Contributing
 
-This repo is a copy that is published from a private one, so pull requests are
-applied there and then closed here. Your change arrives in the next commit.
+Pull requests are applied by hand and then closed. Your change arrives in the
+next commit.
